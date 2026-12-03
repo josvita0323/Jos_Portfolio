@@ -24,9 +24,9 @@ export function createLaptopScreenController(): LaptopCanvasController {
 
   let lastDrawKey = "";
 
-  function draw(time: number, glow: number, isOutro: boolean) {
-    const bucket = Math.floor(time * 20);
-    const key = `${isOutro ? "outro" : "entry"}_${Math.round(glow * 18)}_${bucket}`;
+  function draw(_time: number, glow: number, isOutro: boolean) {
+    const glowStep = Math.round(glow * 12);
+    const key = `${isOutro ? "outro" : "entry"}_${glowStep}`;
     if (key === lastDrawKey) return;
     lastDrawKey = key;
 
@@ -48,9 +48,8 @@ export function createLaptopScreenController(): LaptopCanvasController {
     ctx.fillRect(0, 0, w, h);
 
     // Subtle golden-hour horizon sunlight wash
-    const pulse = 0.5 + 0.5 * Math.sin(time * 1.1);
     const sun = ctx.createRadialGradient(w * 0.78, h * 0.25, 30, w * 0.78, h * 0.25, 520);
-    sun.addColorStop(0, `rgba(245, 206, 138, ${0.24 + glow * 0.22 + pulse * 0.04})`);
+    sun.addColorStop(0, `rgba(245, 206, 138, ${0.26 + glow * 0.22})`);
     sun.addColorStop(0.55, `rgba(128, 162, 126, ${0.1 + glow * 0.1})`);
     sun.addColorStop(1, "rgba(24, 33, 27, 0)");
     ctx.fillStyle = sun;
@@ -185,7 +184,7 @@ export function createLaptopScreenController(): LaptopCanvasController {
         ctx.fillText(item.desc, cx + 24, cy + 96);
       });
 
-      ctx.fillStyle = `rgba(223, 190, 127, ${0.78 + pulse * 0.2})`;
+      ctx.fillStyle = "rgba(223, 190, 127, 0.88)";
       ctx.font = "500 17px system-ui, -apple-system, sans-serif";
       ctx.fillText("Entering World →", wx + 52, wy + wh - 34);
     }

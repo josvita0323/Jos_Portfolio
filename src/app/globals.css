@@ -69,11 +69,29 @@ body {
 .hud-panel {
   background: linear-gradient(
     180deg,
-    rgba(19, 25, 21, 0.91) 0%,
-    rgba(15, 20, 17, 0.94) 100%
+    rgba(16, 22, 18, 0.88) 0%,
+    rgba(12, 17, 14, 0.93) 100%
   );
-  border: 1px solid rgba(226, 214, 190, 0.22);
-  box-shadow: 0 22px 48px -16px rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(246, 241, 231, 0.14);
+  box-shadow:
+    0 24px 52px -18px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(246, 241, 231, 0.08);
+}
+
+.editorial-plate {
+  background: linear-gradient(
+    165deg,
+    rgba(17, 23, 19, 0.86) 0%,
+    rgba(12, 17, 14, 0.92) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(235, 227, 210, 0.16);
+  box-shadow:
+    0 28px 60px -20px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(223, 190, 127, 0.16);
 }
 
 .glass-warm-light {

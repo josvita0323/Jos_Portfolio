@@ -39,8 +39,13 @@ function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
  */
 export function createProjectScreenTextures(): {
   careerPilot: THREE.CanvasTexture;
+  careerPilotBoard: THREE.CanvasTexture;
   dataVex: THREE.CanvasTexture;
+  dataVexBoard: THREE.CanvasTexture;
   vectorDms: THREE.CanvasTexture;
+  vectorDmsBoard: THREE.CanvasTexture;
+  experienceBoard: THREE.CanvasTexture;
+  courtyardBoard: THREE.CanvasTexture;
   greenhouseBoard: (title: string, items: string[]) => THREE.CanvasTexture;
   dispose: () => void;
 } {
@@ -282,10 +287,136 @@ export function createProjectScreenTextures(): {
     return t;
   }
 
+  function makeWallBoard(
+    eyebrow: string,
+    title: string,
+    accent: string,
+    rows: [string, string][]
+  ): THREE.CanvasTexture {
+    const [wc, wctx] = makeCanvas(640, 400);
+    wctx.fillStyle = "#161E19";
+    wctx.fillRect(0, 0, 640, 400);
+
+    wctx.strokeStyle = accent;
+    wctx.lineWidth = 3;
+    wctx.strokeRect(18, 18, 604, 364);
+
+    wctx.fillStyle = accent;
+    wctx.font = "600 13px system-ui, sans-serif";
+    wctx.fillText(eyebrow.toUpperCase(), 42, 60, 556);
+
+    // Auto-fit heading inside the 556px bordered width so long project titles never clip
+    let titleSize = 28;
+    wctx.font = `600 ${titleSize}px Georgia, serif`;
+    while (titleSize > 19 && wctx.measureText(title).width > 550) {
+      titleSize -= 1;
+      wctx.font = `600 ${titleSize}px Georgia, serif`;
+    }
+    wctx.fillStyle = "#FAF6EE";
+    wctx.fillText(title, 42, 100, 556);
+
+    wctx.strokeStyle = "rgba(255,255,255,0.14)";
+    wctx.lineWidth = 1;
+    wctx.beginPath();
+    wctx.moveTo(42, 122);
+    wctx.lineTo(598, 122);
+    wctx.stroke();
+
+    rows.forEach(([label, detail], idx) => {
+      const y = 154 + idx * 56;
+      wctx.fillStyle = "rgba(255,255,255,0.04)";
+      roundRect(wctx, 42, y, 556, 44, 6);
+      wctx.fill();
+
+      wctx.fillStyle = accent;
+      wctx.font = "600 13px monospace";
+      wctx.fillText(`0${idx + 1}`, 58, y + 27);
+
+      wctx.fillStyle = "#FAF6EE";
+      wctx.font = "600 15px system-ui, sans-serif";
+      wctx.fillText(label, 92, y + 27, 260);
+
+      wctx.fillStyle = "#C6C0B2";
+      wctx.font = "400 13px system-ui, sans-serif";
+      wctx.textAlign = "right";
+      wctx.fillText(detail, 580, y + 27, 210);
+      wctx.textAlign = "left";
+    });
+
+    const tex = toTexture(wc);
+    created.push(tex);
+    return tex;
+  }
+
+  const careerPilotBoard = makeWallBoard(
+    "Agentic Career Architecture",
+    "CareerPilot AI — Workflow",
+    "#DFBE7F",
+    [
+      ["Resume & ATS Parsing", "AWS S3 + Spring Boot"],
+      ["Skill-Gap Analysis", "LangGraph Reasoning"],
+      ["Job Match Scoring", "PostgreSQL Vector Match"],
+      ["Interview & Learning Roadmap", "Next.js + TypeScript"],
+    ]
+  );
+
+  const dataVexBoard = makeWallBoard(
+    "Autonomous Lead Engine",
+    "DataVex — Multi-Agent Pipeline",
+    "#85B89A",
+    [
+      ["Lead Discovery Agent", "SerpAPI Web Signals"],
+      ["Filtering & Deduplication", "FastAPI Async Pipeline"],
+      ["AI Lead Qualification", "Cerebras LLaMA 3.1"],
+      ["Personalized Outreach", "LangChain Prompt Chain"],
+    ]
+  );
+
+  const vectorDmsBoard = makeWallBoard(
+    "Top 10 · SIH 2025 Internal Round",
+    "KMRL Document Management System",
+    "#C9B27A",
+    [
+      ["OCR Document Ingestion", "Scanned Metro Files"],
+      ["Vector Indexing & Search", "Semantic Retrieval"],
+      ["Role-Based Dashboards", "Operations & Safety"],
+      ["Responsive Web Client", "Next.js + Tailwind CSS"],
+    ]
+  );
+
+  const experienceBoard = makeWallBoard(
+    "2025 – Present · Open Source",
+    "Sahyadri Open Source Community",
+    "#9CC7A5",
+    [
+      ["DevHost Web Components", "Next.js + Tailwind CSS"],
+      ["Animations & Profiles", "devhost.sosc.org.in"],
+      ["Pomelo Admin Forms", "React Hook Form + Zod"],
+      ["UI Component System", "ShadCN UI"],
+    ]
+  );
+
+  const courtyardBoard = makeWallBoard(
+    "Milestones & Community",
+    "Achievements & Volunteering",
+    "#DFBE7F",
+    [
+      ["200+ Problems Solved", "LeetCode Algorithms"],
+      ["Top 10 · SIH Internal Round", "KMRL DMS · 2025"],
+      ["Top 11 · Vexstrom Hackathon", "AI Systems · 2026"],
+      ["Organizer, Mentor & Volunteer", "DevHost · HackHarbour · Synergia"],
+    ]
+  );
+
   return {
     careerPilot,
+    careerPilotBoard,
     dataVex,
+    dataVexBoard,
     vectorDms,
+    vectorDmsBoard,
+    experienceBoard,
+    courtyardBoard,
     greenhouseBoard,
     dispose: () => {
       created.forEach((t) => t.dispose());

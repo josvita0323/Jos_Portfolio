@@ -26,26 +26,26 @@ export const CAMERA_KEYFRAMES: CameraKeyframe[] = [
 
   // 3. Portal Emerge -> The Study Veranda (About Me)
   { t: 0.235, position: [0.0, 1.5, -18.5], target: [0.0, 1.25, -28.0], fov: 45 },
-  { t: 0.285, position: [1.15, 1.62, -23.5], target: [0.0, 1.22, -30.5], fov: 44 },
+  { t: 0.285, position: [-0.85, 1.62, -23.5], target: [0.3, 1.22, -30.5], fov: 44 },
 
-  // 4. Skills: The Botanical Greenhouse
-  { t: 0.36, position: [-0.9, 1.72, -41.0], target: [0.0, 1.3, -49.5], fov: 45 },
-  { t: 0.43, position: [0.85, 1.65, -45.5], target: [0.0, 1.28, -53.5], fov: 44 },
+  // 4. Skills: The Botanical Greenhouse (gentle S-curve past left and right specimen benches)
+  { t: 0.36, position: [0.75, 1.68, -41.0], target: [-0.25, 1.3, -49.5], fov: 45 },
+  { t: 0.43, position: [-0.65, 1.64, -45.5], target: [0.25, 1.28, -53.5], fov: 44 },
 
-  // 5a. Project 1: CareerPilot AI Workstation
-  { t: 0.51, position: [-0.85, 1.58, -66.8], target: [0.2, 1.24, -71.0], fov: 44 },
+  // 5a. Project 1: CareerPilot AI Workstation (right-side studio bay, camera on left lane)
+  { t: 0.51, position: [-1.05, 1.62, -66.2], target: [1.35, 1.42, -71.0], fov: 44 },
 
-  // 5b. Project 2: DataVex Research Desk
-  { t: 0.585, position: [0.85, 1.58, -86.2], target: [-0.2, 1.22, -90.5], fov: 44 },
+  // 5b. Project 2: DataVex Research Desk (left-side studio bay, camera on right lane)
+  { t: 0.585, position: [1.05, 1.62, -85.7], target: [-1.35, 1.42, -90.5], fov: 44 },
 
-  // 5c. Project 3: Vector-Driven DMS Archive Workspace
-  { t: 0.655, position: [-0.75, 1.62, -105.5], target: [0.1, 1.28, -109.8], fov: 44 },
+  // 5c. Project 3: Vector-Driven DMS Archive Workspace (right-side studio bay, camera on left lane)
+  { t: 0.655, position: [-1.05, 1.64, -105.2], target: [1.35, 1.42, -110.0], fov: 44 },
 
-  // 6. Experience: The Garden Walkway
-  { t: 0.735, position: [0.85, 1.62, -120.5], target: [0.0, 1.3, -128.5], fov: 44 },
+  // 6. Experience: The Garden Walkway (board placed cleanly in front of left pergola pillars)
+  { t: 0.735, position: [0.85, 1.66, -121.0], target: [-1.1, 1.56, -127.2], fov: 44 },
 
-  // 7. Achievements & Volunteering: The Garden Courtyard
-  { t: 0.81, position: [-0.7, 1.68, -138.0], target: [0.0, 1.25, -145.5], fov: 44 },
+  // 7. Achievements & Volunteering: The Garden Courtyard (plaque on right side, camera on left lane)
+  { t: 0.81, position: [-0.75, 1.72, -138.2], target: [1.1, 1.52, -146.2], fov: 44 },
 
   // 8. Return Portal -> Emerge back out of the laptop screen
   { t: 0.865, position: [0.0, 1.45, -153.5], target: [0.0, 1.3, -162.0], fov: 43 },
@@ -55,6 +55,14 @@ export const CAMERA_KEYFRAMES: CameraKeyframe[] = [
   // 9. Final Scene: Zoom out to full desk, girl, coffee, plants & sunlit forest
   { t: 1.0, position: [1.85, 2.02, 4.45], target: [0.0, 1.12, -0.25], fov: 45 },
 ];
+
+// Reusable scratch vectors so sampleCameraState produces zero per-frame GC allocations
+const _p0 = new THREE.Vector3();
+const _p1 = new THREE.Vector3();
+const _p2 = new THREE.Vector3();
+const _p3 = new THREE.Vector3();
+const _outPos = new THREE.Vector3();
+const _outTarget = new THREE.Vector3();
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
@@ -112,9 +120,11 @@ export function sampleCameraState(progress: number): {
   // Find bounding keyframes in active segment
   if (p <= activeSeg[0].t) {
     const kf = activeSeg[0];
+    _outPos.set(...kf.position);
+    _outTarget.set(...kf.target);
     return {
-      position: new THREE.Vector3(...kf.position),
-      target: new THREE.Vector3(...kf.target),
+      position: _outPos,
+      target: _outTarget,
       fov: kf.fov ?? 44,
       inDigitalWorld,
       portalFlash,
@@ -124,9 +134,11 @@ export function sampleCameraState(progress: number): {
   }
   const last = activeSeg[activeSeg.length - 1];
   if (p >= last.t) {
+    _outPos.set(...last.position);
+    _outTarget.set(...last.target);
     return {
-      position: new THREE.Vector3(...last.position),
-      target: new THREE.Vector3(...last.target),
+      position: _outPos,
+      target: _outTarget,
       fov: last.fov ?? 44,
       inDigitalWorld,
       portalFlash,
@@ -150,26 +162,24 @@ export function sampleCameraState(progress: number): {
 
   const localT = smoothstep(k1.t, k2.t, p);
 
-  // Centripetal-style Catmull-Rom on the 4 control points for silky cinema dolly
-  const pos = catmullRomVec3(
-    new THREE.Vector3(...k0.position),
-    new THREE.Vector3(...k1.position),
-    new THREE.Vector3(...k2.position),
-    new THREE.Vector3(...k3.position),
-    localT
-  );
-  const target = catmullRomVec3(
-    new THREE.Vector3(...k0.target),
-    new THREE.Vector3(...k1.target),
-    new THREE.Vector3(...k2.target),
-    new THREE.Vector3(...k3.target),
-    localT
-  );
+  // Centripetal-style Catmull-Rom using reusable scratch vectors (zero allocations)
+  _p0.set(...k0.position);
+  _p1.set(...k1.position);
+  _p2.set(...k2.position);
+  _p3.set(...k3.position);
+  catmullRomVec3Into(_p0, _p1, _p2, _p3, localT, _outPos);
+
+  _p0.set(...k0.target);
+  _p1.set(...k1.target);
+  _p2.set(...k2.target);
+  _p3.set(...k3.target);
+  catmullRomVec3Into(_p0, _p1, _p2, _p3, localT, _outTarget);
+
   const fov = THREE.MathUtils.lerp(k1.fov ?? 44, k2.fov ?? 44, localT);
 
   return {
-    position: pos,
-    target,
+    position: _outPos,
+    target: _outTarget,
     fov,
     inDigitalWorld,
     portalFlash,
@@ -178,17 +188,17 @@ export function sampleCameraState(progress: number): {
   };
 }
 
-function catmullRomVec3(
+function catmullRomVec3Into(
   p0: THREE.Vector3,
   p1: THREE.Vector3,
   p2: THREE.Vector3,
   p3: THREE.Vector3,
-  t: number
-): THREE.Vector3 {
+  t: number,
+  out: THREE.Vector3
+): void {
   const t2 = t * t;
   const t3 = t2 * t;
 
-  const out = new THREE.Vector3();
   out.x =
     0.5 *
     (2 * p1.x +
@@ -207,5 +217,4 @@ function catmullRomVec3(
       (-p0.z + p2.z) * t +
       (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
       (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3);
-  return out;
 }

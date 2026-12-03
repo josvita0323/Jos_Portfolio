@@ -18,14 +18,12 @@ import {
 import { InteractiveSkillCard } from "./InteractiveSkillCard";
 
 interface Fallback2DViewProps {
-  reducedMotion: boolean;
   onSelectProject: (project: ProjectItem) => void;
   onOpenConnect: () => void;
   onSwitchTo3D: () => void;
 }
 
 export const Fallback2DView: React.FC<Fallback2DViewProps> = ({
-  reducedMotion,
   onSelectProject,
   onOpenConnect,
   onSwitchTo3D,
@@ -106,13 +104,13 @@ export const Fallback2DView: React.FC<Fallback2DViewProps> = ({
             </h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {SKILL_CATEGORIES.map((category) => (
+            {SKILL_CATEGORIES.map((category, idx) => (
               <InteractiveSkillCard
                 key={category.id}
                 category={category}
+                index={idx}
                 isHighlighted={false}
                 onHoverChange={() => {}}
-                reducedMotion={reducedMotion}
               />
             ))}
           </div>

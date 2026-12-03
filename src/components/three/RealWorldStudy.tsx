@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox, Sky } from "@react-three/drei";
 import * as THREE from "three";
@@ -23,13 +23,13 @@ function seeded(seed: number): number {
   return x - Math.floor(x);
 }
 
-export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
+export const RealWorldStudy: React.FC<RealWorldStudyProps> = memo(function RealWorldStudy({
   activeRef,
   isDigitalScene,
   screenGlowRef,
   isOutroRef,
   reducedMotion,
-}) => {
+}) {
   // Live laptop display texture
   const laptopController = useMemo(() => createLaptopScreenController(), []);
 
@@ -74,12 +74,12 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
 
   // Sculpted organic geometries for character & ceramic mug
   const sculptedGeos = useMemo(() => {
-    // 1. Contoured torso lathe profile (realistic waist -> ribcage -> shoulders -> hip drape)
+    // 1. Contoured torso lathe profile seated naturally down onto pelvis
     const torsoPts = [
-      new THREE.Vector2(0.0, -0.27),
-      new THREE.Vector2(0.155, -0.265),
-      new THREE.Vector2(0.145, -0.18),
-      new THREE.Vector2(0.132, -0.1),
+      new THREE.Vector2(0.0, -0.31),
+      new THREE.Vector2(0.158, -0.305),
+      new THREE.Vector2(0.15, -0.21),
+      new THREE.Vector2(0.132, -0.11),
       new THREE.Vector2(0.155, 0.02),
       new THREE.Vector2(0.178, 0.14),
       new THREE.Vector2(0.11, 0.21),
@@ -87,7 +87,33 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
       new THREE.Vector2(0.0, 0.235),
     ];
     const torsoGeo = new THREE.LatheGeometry(torsoPts, 28);
-    torsoGeo.scale(1.14, 1.0, 0.74);
+    torsoGeo.scale(1.14, 1.0, 0.76);
+
+    // 2. Continuous seated leg curves (hip -> thigh across cushion -> knee bend -> shin -> ankle)
+    const leftThighCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.088, 0.56, 0.02),
+      new THREE.Vector3(-0.095, 0.555, -0.16),
+      new THREE.Vector3(-0.1, 0.52, -0.31),
+    ]);
+    const rightThighCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.088, 0.56, 0.02),
+      new THREE.Vector3(0.095, 0.555, -0.16),
+      new THREE.Vector3(0.1, 0.52, -0.31),
+    ]);
+    const leftCalfCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.1, 0.52, -0.31),
+      new THREE.Vector3(-0.105, 0.31, -0.34),
+      new THREE.Vector3(-0.105, 0.065, -0.35),
+    ]);
+    const rightCalfCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.1, 0.52, -0.31),
+      new THREE.Vector3(0.105, 0.31, -0.34),
+      new THREE.Vector3(0.105, 0.065, -0.35),
+    ]);
+    const leftThighGeo = new THREE.TubeGeometry(leftThighCurve, 14, 0.066, 14, false);
+    const rightThighGeo = new THREE.TubeGeometry(rightThighCurve, 14, 0.066, 14, false);
+    const leftCalfGeo = new THREE.TubeGeometry(leftCalfCurve, 14, 0.048, 14, false);
+    const rightCalfGeo = new THREE.TubeGeometry(rightCalfCurve, 14, 0.048, 14, false);
 
     // 2. Flowing back-of-head hair silhouette
     const hairBackCurve = new THREE.CatmullRomCurve3([
@@ -99,18 +125,18 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
     const hairCascadeGeo = new THREE.TubeGeometry(hairBackCurve, 14, 0.075, 14, false);
     hairCascadeGeo.scale(1.25, 1.0, 0.55);
 
-    // 3. Relaxed natural left & right sleeve + forearm curves
+    // 3. Relaxed natural left & right sleeve + forearm curves reaching laptop keyboard at y ~ 0.785
     const leftArmCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.175, 0.14, -0.02),
-      new THREE.Vector3(-0.215, -0.04, -0.13),
-      new THREE.Vector3(-0.17, -0.16, -0.34),
-      new THREE.Vector3(-0.105, -0.19, -0.52),
+      new THREE.Vector3(-0.215, -0.01, -0.14),
+      new THREE.Vector3(-0.165, -0.07, -0.34),
+      new THREE.Vector3(-0.105, -0.08, -0.52),
     ]);
     const rightArmCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.175, 0.14, -0.02),
-      new THREE.Vector3(0.215, -0.04, -0.13),
-      new THREE.Vector3(0.17, -0.16, -0.34),
-      new THREE.Vector3(0.105, -0.19, -0.52),
+      new THREE.Vector3(0.215, -0.01, -0.14),
+      new THREE.Vector3(0.165, -0.07, -0.34),
+      new THREE.Vector3(0.105, -0.08, -0.52),
     ]);
     const leftArmGeo = new THREE.TubeGeometry(leftArmCurve, 20, 0.046, 12, false);
     const rightArmGeo = new THREE.TubeGeometry(rightArmCurve, 20, 0.046, 12, false);
@@ -162,6 +188,10 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
 
     return {
       torsoGeo,
+      leftThighGeo,
+      rightThighGeo,
+      leftCalfGeo,
+      rightCalfGeo,
       hairCascadeGeo,
       leftArmGeo,
       rightArmGeo,
@@ -180,21 +210,21 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
 
   // Subtle dust motes drifting slowly inside the sunbeam
   const dustGeometry = useMemo(() => {
-    const count = 40;
+    const count = 24;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (seeded(i * 3 + 1) - 0.5) * 2.8;
-      positions[i * 3 + 1] = 0.8 + seeded(i * 3 + 2) * 1.8;
-      positions[i * 3 + 2] = -1.2 + seeded(i * 3 + 3) * 2.4;
+      positions[i * 3] = (seeded(i * 3 + 1) - 0.5) * 2.6;
+      positions[i * 3 + 1] = 0.85 + seeded(i * 3 + 2) * 1.6;
+      positions[i * 3 + 2] = -1.2 + seeded(i * 3 + 3) * 2.2;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
     return geo;
   }, []);
 
-  // Multi-layered natural forest trees outside window (bark trunks + crossed foliage cards)
-  const forestTrees = useMemo(() => {
-    const list: {
+  // Split trees into 8 swaying foreground hero trees + 22 instanced background trees
+  const { heroTrees, bgTrees, canopyPlaneGeo } = useMemo(() => {
+    const all: {
       x: number;
       z: number;
       scale: number;
@@ -202,11 +232,11 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
       phase: number;
     }[] = [];
     for (let i = 0; i < 30; i++) {
-      const layer = i < 10 ? 0 : i < 20 ? 1 : 2;
+      const layer = i < 8 ? 0 : i < 19 ? 1 : 2;
       const z = -3.8 - layer * 4.4 - seeded(i * 7 + 1) * 3.6;
       const spread = 6.5 + layer * 4.5;
       const x = (seeded(i * 7 + 2) - 0.5) * spread * 2;
-      list.push({
+      all.push({
         x,
         z,
         scale: 0.78 + seeded(i * 7 + 3) * 0.65 + layer * 0.22,
@@ -214,8 +244,48 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
         phase: seeded(i * 7 + 5) * Math.PI * 2,
       });
     }
-    return list;
+    return {
+      heroTrees: all.slice(0, 8),
+      bgTrees: all.slice(8),
+      canopyPlaneGeo: new THREE.PlaneGeometry(2.15, 2.15),
+    };
   }, []);
+
+  const bgTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const bgCanopiesRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    if (!bgTrunksRef.current || !bgCanopiesRef.current) return;
+    const dummy = new THREE.Object3D();
+    const canopyOffsets: { pos: [number, number, number]; rot: [number, number, number] }[] = [
+      { pos: [0, 3.05, 0], rot: [0.15, 0.2, 0] },
+      { pos: [0.35, 2.7, 0.2], rot: [0.2, 1.35, 0.1] },
+      { pos: [-0.35, 2.65, -0.15], rot: [-0.15, 2.4, -0.1] },
+    ];
+    let cIdx = 0;
+    bgTrees.forEach((tree, tIdx) => {
+      dummy.position.set(tree.x, -0.2, tree.z);
+      dummy.rotation.set(0, tree.rotY, 0);
+      dummy.scale.setScalar(tree.scale);
+      dummy.updateMatrix();
+      bgTrunksRef.current!.setMatrixAt(tIdx, dummy.matrix);
+
+      canopyOffsets.forEach((off) => {
+        const local = new THREE.Object3D();
+        local.position.set(off.pos[0], off.pos[1], off.pos[2]);
+        local.rotation.set(off.rot[0], off.rot[1], off.rot[2]);
+        local.updateMatrix();
+        const combined = dummy.matrix.clone().multiply(local.matrix);
+        bgCanopiesRef.current!.setMatrixAt(cIdx++, combined);
+      });
+    });
+    bgTrunksRef.current.instanceMatrix.needsUpdate = true;
+    bgCanopiesRef.current.instanceMatrix.needsUpdate = true;
+  }, [bgTrees]);
+
+  useEffect(() => {
+    return () => canopyPlaneGeo.dispose();
+  }, [canopyPlaneGeo]);
 
   const birdConfigs = useMemo(
     () => [
@@ -243,24 +313,27 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
 
     if (reducedMotion) return;
 
-    // Calm organic breathing & subtle typing cadence
+    // Calm organic breathing & natural typing bursts with reading pauses
     if (upperBodyRef.current) {
-      upperBodyRef.current.position.y = 0.99 + Math.sin(t * 1.1) * 0.003;
-      upperBodyRef.current.rotation.x = 0.12 + Math.sin(t * 1.1) * 0.005;
+      upperBodyRef.current.position.y = 0.89 + Math.sin(t * 1.05) * 0.003;
+      upperBodyRef.current.rotation.x = 0.11 + Math.sin(t * 1.05) * 0.005;
     }
     if (headGroupRef.current) {
-      headGroupRef.current.rotation.y = Math.sin(t * 0.3) * 0.028;
-      headGroupRef.current.rotation.x = 0.2 + Math.sin(t * 0.6) * 0.01;
+      headGroupRef.current.rotation.y = Math.sin(t * 0.28) * 0.03;
+      headGroupRef.current.rotation.x = 0.2 + Math.sin(t * 0.55) * 0.012;
     }
     if (leftWristRef.current && rightWristRef.current) {
-      leftWristRef.current.position.y = Math.sin(t * 4.5) * 0.0025;
-      rightWristRef.current.position.y = Math.cos(t * 4.9 + 0.6) * 0.0025;
+      const burstEnvelope = Math.max(0, Math.sin(t * 0.65));
+      leftWristRef.current.position.y =
+        -0.08 + Math.sin(t * 5.2) * 0.003 * burstEnvelope;
+      rightWristRef.current.position.y =
+        -0.08 + Math.cos(t * 5.7 + 0.7) * 0.003 * burstEnvelope;
     }
 
-    // Gentle forest canopy sway
+    // Gentle wind sway on foreground hero trees
     if (forestGroupRef.current) {
       forestGroupRef.current.children.forEach((treeObj, idx) => {
-        const cfg = forestTrees[idx];
+        const cfg = heroTrees[idx];
         if (!cfg) return;
         treeObj.rotation.z = Math.sin(t * 0.45 + cfg.phase) * 0.012;
       });
@@ -389,9 +462,9 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
           </mesh>
         ))}
 
-        {/* Organic Branching Forest Trees with Alpha Leaf Cluster Cards */}
+        {/* Foreground Swaying Hero Trees */}
         <group ref={forestGroupRef}>
-          {forestTrees.map((tree, idx) => (
+          {heroTrees.map((tree, idx) => (
             <group
               key={idx}
               position={[tree.x, -0.2, tree.z]}
@@ -424,7 +497,6 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
                 />
               </mesh>
 
-              {/* Crossed botanical leaf canopies catching golden sun rim light */}
               {[
                 { pos: [0, 3.05, 0] as [number, number, number], rot: [0.15, 0.2, 0] as [number, number, number], s: 2.3 },
                 { pos: [0.35, 2.7, 0.2] as [number, number, number], rot: [0.2, 1.35, 0.1] as [number, number, number], s: 2.0 },
@@ -444,6 +516,32 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
             </group>
           ))}
         </group>
+
+        {/* Instanced Background Forest Trees (22 trees rendered in 2 GPU draw calls) */}
+        <instancedMesh
+          ref={bgTrunksRef}
+          args={[sculptedGeos.trunkGeo, undefined, bgTrees.length]}
+          frustumCulled={false}
+        >
+          <meshStandardMaterial
+            map={barkTex.map}
+            bumpMap={barkTex.bumpMap}
+            bumpScale={0.03}
+            roughness={0.92}
+          />
+        </instancedMesh>
+        <instancedMesh
+          ref={bgCanopiesRef}
+          args={[canopyPlaneGeo, undefined, bgTrees.length * 3]}
+          frustumCulled={false}
+        >
+          <meshStandardMaterial
+            map={forestLeafTex.map}
+            alphaTest={0.42}
+            side={THREE.DoubleSide}
+            roughness={0.8}
+          />
+        </instancedMesh>
 
         {/* Distant Gliding Birds */}
         <group ref={birdsGroupRef}>
@@ -787,9 +885,9 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
           </mesh>
           <group ref={steamGroupRef} position={[0, 0.11, 0]}>
             {[0, 1, 2].map((i) => (
-              <mesh key={i} position={[0, i * 0.055, 0]}>
-                <sphereGeometry args={[0.018, 10, 10]} />
-                <meshBasicMaterial color="#FFF8EC" transparent opacity={0.08} depthWrite={false} />
+              <mesh key={i} position={[0, i * 0.05, 0]} rotation={[0, i * 0.9, 0]}>
+                <planeGeometry args={[0.026, 0.055]} />
+                <meshBasicMaterial color="#FFF8EC" transparent opacity={0.06} depthWrite={false} side={THREE.DoubleSide} />
               </mesh>
             ))}
           </group>
@@ -883,47 +981,78 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
       <group position={[0, 0, 0.86]}>
         {/* Upholstered Walnut & Linen Desk Chair */}
         <group>
-          <RoundedBox args={[0.48, 0.065, 0.46]} radius={0.022} position={[0, 0.48, 0]} castShadow receiveShadow>
+          {/* Walnut seat frame apron */}
+          <RoundedBox args={[0.47, 0.032, 0.45]} radius={0.01} position={[0, 0.452, 0]} castShadow>
+            <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
+          </RoundedBox>
+          {/* Seat cushion */}
+          <RoundedBox args={[0.46, 0.052, 0.44]} radius={0.02} position={[0, 0.486, 0]} castShadow receiveShadow>
             <meshStandardMaterial map={rugTex.map} bumpMap={rugTex.bumpMap} bumpScale={0.015} roughness={0.88} />
           </RoundedBox>
           {[
-            [-0.2, 0.24, -0.18],
-            [0.2, 0.24, -0.18],
-            [-0.2, 0.24, 0.18],
-            [0.2, 0.24, 0.18],
+            [-0.2, 0.225, -0.18],
+            [0.2, 0.225, -0.18],
+            [-0.2, 0.225, 0.18],
+            [0.2, 0.225, 0.18],
           ].map(([cx, cy, cz], i) => (
             <mesh key={i} position={[cx, cy, cz]} castShadow>
-              <cylinderGeometry args={[0.02, 0.015, 0.48, 12]} />
+              <cylinderGeometry args={[0.019, 0.014, 0.45, 12]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
             </mesh>
           ))}
-          <mesh position={[-0.19, 0.65, 0.21]} castShadow>
-            <cylinderGeometry args={[0.017, 0.017, 0.34, 12]} />
+          {/* Backrest stiles aligned cleanly to rear apron */}
+          <mesh position={[-0.185, 0.64, 0.205]} rotation={[-0.06, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.016, 0.016, 0.36, 12]} />
             <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
           </mesh>
-          <mesh position={[0.19, 0.65, 0.21]} castShadow>
-            <cylinderGeometry args={[0.017, 0.017, 0.34, 12]} />
+          <mesh position={[0.185, 0.64, 0.205]} rotation={[-0.06, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.016, 0.016, 0.36, 12]} />
             <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
           </mesh>
-          <RoundedBox args={[0.46, 0.13, 0.045]} radius={0.018} position={[0, 0.77, 0.22]} castShadow>
+          <RoundedBox args={[0.44, 0.135, 0.04]} radius={0.016} position={[0, 0.77, 0.21]} rotation={[-0.06, 0, 0]} castShadow>
             <meshStandardMaterial map={walnutTex.map} roughness={0.58} />
           </RoundedBox>
         </group>
 
         {/* Sculpted Seated Character Rig (Strictly Back Silhouette — No Facial Invention) */}
         <group>
-          {/* Seated Trousers tucked neatly onto chair seat */}
-          <mesh position={[-0.1, 0.54, -0.18]} rotation={[Math.PI / 2, 0, 0.07]} castShadow>
-            <capsuleGeometry args={[0.072, 0.24, 10, 16]} />
-            <meshStandardMaterial color="#253129" roughness={0.86} />
-          </mesh>
-          <mesh position={[0.1, 0.54, -0.18]} rotation={[Math.PI / 2, 0, -0.07]} castShadow>
-            <capsuleGeometry args={[0.072, 0.24, 10, 16]} />
+          {/* Seated Pelvis & Hips resting naturally on seat cushion */}
+          <mesh position={[0, 0.568, -0.01]} scale={[1.32, 0.68, 1.0]} castShadow receiveShadow>
+            <sphereGeometry args={[0.128, 20, 16]} />
             <meshStandardMaterial color="#253129" roughness={0.86} />
           </mesh>
 
-          {/* Contoured Upper Body in Knitted Sweater */}
-          <group ref={upperBodyRef} position={[0, 1.0, -0.02]} rotation={[0.12, 0, 0]}>
+          {/* Continuous Thighs -> Knees -> Calves -> Shoes on Floor */}
+          <mesh geometry={sculptedGeos.leftThighGeo} castShadow>
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          <mesh geometry={sculptedGeos.rightThighGeo} castShadow>
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          <mesh position={[-0.1, 0.52, -0.31]} castShadow>
+            <sphereGeometry args={[0.06, 14, 14]} />
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          <mesh position={[0.1, 0.52, -0.31]} castShadow>
+            <sphereGeometry args={[0.06, 14, 14]} />
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          <mesh geometry={sculptedGeos.leftCalfGeo} castShadow>
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          <mesh geometry={sculptedGeos.rightCalfGeo} castShadow>
+            <meshStandardMaterial color="#253129" roughness={0.86} />
+          </mesh>
+          {/* Low-profile dark loafers resting flat on the rug under the desk */}
+          <RoundedBox args={[0.078, 0.042, 0.16]} radius={0.018} position={[-0.105, 0.032, -0.39]} castShadow>
+            <meshStandardMaterial color="#2A221D" roughness={0.62} />
+          </RoundedBox>
+          <RoundedBox args={[0.078, 0.042, 0.16]} radius={0.018} position={[0.105, 0.032, -0.39]} castShadow>
+            <meshStandardMaterial color="#2A221D" roughness={0.62} />
+          </RoundedBox>
+
+          {/* Contoured Upper Body in Knitted Sweater (seated smoothly over pelvis) */}
+          <group ref={upperBodyRef} position={[0, 0.89, -0.02]} rotation={[0.11, 0, 0]}>
             <mesh geometry={sculptedGeos.torsoGeo} castShadow receiveShadow>
               <meshStandardMaterial
                 map={sweaterTex.map}
@@ -967,14 +1096,20 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
               />
             </mesh>
 
-            {/* Natural Wrists & Typing Hands over Keyboard */}
-            <group ref={leftWristRef} position={[-0.11, -0.19, -0.52]}>
-              <RoundedBox args={[0.056, 0.022, 0.075]} radius={0.008} position={[0, 0, -0.035]} castShadow>
+            {/* Natural Wrists, Palms & Tapered Fingers over Keyboard */}
+            <group ref={leftWristRef} position={[-0.105, -0.08, -0.52]}>
+              <RoundedBox args={[0.052, 0.018, 0.056]} radius={0.007} position={[0, 0, -0.022]} castShadow>
+                <meshStandardMaterial color="#B1886B" roughness={0.68} />
+              </RoundedBox>
+              <RoundedBox args={[0.048, 0.012, 0.036]} radius={0.004} position={[0, -0.006, -0.06]} rotation={[0.24, 0, 0]} castShadow>
                 <meshStandardMaterial color="#B1886B" roughness={0.68} />
               </RoundedBox>
             </group>
-            <group ref={rightWristRef} position={[0.11, -0.19, -0.52]}>
-              <RoundedBox args={[0.056, 0.022, 0.075]} radius={0.008} position={[0, 0, -0.035]} castShadow>
+            <group ref={rightWristRef} position={[0.105, -0.08, -0.52]}>
+              <RoundedBox args={[0.052, 0.018, 0.056]} radius={0.007} position={[0, 0, -0.022]} castShadow>
+                <meshStandardMaterial color="#B1886B" roughness={0.68} />
+              </RoundedBox>
+              <RoundedBox args={[0.048, 0.012, 0.036]} radius={0.004} position={[0, -0.006, -0.06]} rotation={[0.24, 0, 0]} castShadow>
                 <meshStandardMaterial color="#B1886B" roughness={0.68} />
               </RoundedBox>
             </group>
@@ -1007,4 +1142,4 @@ export const RealWorldStudy: React.FC<RealWorldStudyProps> = ({
       </group>
     </group>
   );
-};
+});

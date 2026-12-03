@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { memo, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox, Sky } from "@react-three/drei";
 import * as THREE from "three";
@@ -28,11 +28,11 @@ function seeded(seed: number): number {
   return x - Math.floor(x);
 }
 
-export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
+export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = memo(function DigitalWorldZones({
   activeRef,
   reducedMotion,
   activeSkillRef,
-}) => {
+}) {
   const sharedTex = useMemo(() => getSharedWorldTextures(), []);
   const stoneTex = sharedTex.stoneWalk;
   const plazaStoneTex = sharedTex.stonePlaza;
@@ -100,8 +100,8 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
     };
   }, [worldGeos]);
 
-  // Consistent lush forest trees lining the connected property
-  const estateTrees = useMemo(() => {
+  // Split 38 estate trees into 8 swaying foreground trees + 30 instanced estate trees
+  const { heroEstateTrees, bgEstateTrees, estateCanopyGeo } = useMemo(() => {
     const trees: { x: number; z: number; scale: number; rotY: number; phase: number }[] = [];
     for (let i = 0; i < 38; i++) {
       const side = i % 2 === 0 ? -1 : 1;
@@ -115,8 +115,50 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
         phase: seeded(i * 4 + 5) * Math.PI * 2,
       });
     }
-    return trees;
+    return {
+      heroEstateTrees: trees.slice(0, 8),
+      bgEstateTrees: trees.slice(8),
+      estateCanopyGeo: new THREE.PlaneGeometry(2.4, 2.4),
+    };
   }, []);
+
+  const estateBgTrunksRef = useRef<THREE.InstancedMesh>(null);
+  const estateBgCanopiesRef = useRef<THREE.InstancedMesh>(null);
+
+  useEffect(() => {
+    if (!estateBgTrunksRef.current || !estateBgCanopiesRef.current) return;
+    const dummy = new THREE.Object3D();
+    const offsets: { pos: [number, number, number]; rot: [number, number, number] }[] = [
+      { pos: [0, 3.3, 0], rot: [0.1, 0.2, 0] },
+      { pos: [0.3, 2.9, 0.15], rot: [0.15, 1.4, 0] },
+      { pos: [-0.28, 2.85, -0.15], rot: [-0.15, 2.4, 0] },
+    ];
+    let cIdx = 0;
+    bgEstateTrees.forEach((tree, tIdx) => {
+      dummy.position.set(tree.x, 0, tree.z);
+      dummy.rotation.set(0, tree.rotY, 0);
+      dummy.scale.setScalar(tree.scale);
+      dummy.updateMatrix();
+      estateBgTrunksRef.current!.setMatrixAt(tIdx, dummy.matrix);
+
+      offsets.forEach((off) => {
+        const local = new THREE.Object3D();
+        local.position.set(off.pos[0], off.pos[1], off.pos[2]);
+        local.rotation.set(off.rot[0], off.rot[1], off.rot[2]);
+        local.updateMatrix();
+        estateBgCanopiesRef.current!.setMatrixAt(
+          cIdx++,
+          dummy.matrix.clone().multiply(local.matrix)
+        );
+      });
+    });
+    estateBgTrunksRef.current.instanceMatrix.needsUpdate = true;
+    estateBgCanopiesRef.current.instanceMatrix.needsUpdate = true;
+  }, [bgEstateTrees]);
+
+  useEffect(() => {
+    return () => estateCanopyGeo.dispose();
+  }, [estateCanopyGeo]);
 
   useFrame((state, delta) => {
     if (!activeRef.current) return;
@@ -140,10 +182,10 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
 
     if (reducedMotion) return;
 
-    // Subtle natural forest wind sway matching the opening scene
+    // Subtle natural forest wind sway on foreground trees
     if (forestCanopyRef.current) {
       forestCanopyRef.current.children.forEach((treeObj, idx) => {
-        const cfg = estateTrees[idx];
+        const cfg = heroEstateTrees[idx];
         if (!cfg) return;
         treeObj.rotation.z = Math.sin(t * 0.42 + cfg.phase) * 0.01;
       });
@@ -206,9 +248,9 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
         <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
       </mesh>
 
-      {/* Lush Forest Trees Flanking the Entire Estate */}
+      {/* Lush Foreground + Instanced Estate Trees */}
       <group ref={forestCanopyRef}>
-        {estateTrees.map((tree, idx) => (
+        {heroEstateTrees.map((tree, idx) => (
           <group
             key={idx}
             position={[tree.x, 0, tree.z]}
@@ -241,6 +283,30 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
           </group>
         ))}
       </group>
+      <instancedMesh
+        ref={estateBgTrunksRef}
+        args={[worldGeos.trunkGeo, undefined, bgEstateTrees.length]}
+        frustumCulled={false}
+      >
+        <meshStandardMaterial
+          map={barkTex.map}
+          bumpMap={barkTex.bumpMap}
+          bumpScale={0.03}
+          roughness={0.92}
+        />
+      </instancedMesh>
+      <instancedMesh
+        ref={estateBgCanopiesRef}
+        args={[estateCanopyGeo, undefined, bgEstateTrees.length * 3]}
+        frustumCulled={false}
+      >
+        <meshStandardMaterial
+          map={forestLeafTex.map}
+          alphaTest={0.42}
+          side={THREE.DoubleSide}
+          roughness={0.8}
+        />
+      </instancedMesh>
 
       {/* ==================== 1. ABOUT ME — THE STUDY VERANDA (z = -29) ==================== */}
       <group position={[0, 0, -29]}>
@@ -393,32 +459,54 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
       {/* Continuous timber-and-plaster studio architecture connecting all 3 project workstations */}
 
       {/* 3A. CareerPilot AI Workstation (z = -70.5) */}
-      <group position={[0.2, 0, -70.5]}>
-        <RoundedBox args={[8.4, 0.16, 7.6]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
+      <group position={[0, 0, -70.5]}>
+        <RoundedBox args={[8.8, 0.16, 7.8]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
           <meshStandardMaterial map={plazaStoneTex.map} roughness={0.72} />
         </RoundedBox>
-        {/* Warm plaster studio backdrop wall with forest-view window framing */}
-        <mesh position={[-3.9, 1.8, 0]} receiveShadow>
-          <boxGeometry args={[0.22, 3.4, 7.2]} />
+        {/* Outer flank wall + open corridor on the left/center so camera travels unobstructed */}
+        <mesh position={[-4.2, 1.8, 0]} receiveShadow>
+          <boxGeometry args={[0.22, 3.4, 7.4]} />
           <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
         </mesh>
         <mesh position={[0, 3.6, 0]} castShadow>
-          <boxGeometry args={[8.4, 0.14, 7.4]} />
+          <boxGeometry args={[8.8, 0.14, 7.6]} />
           <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
         </mesh>
 
-        {/* Walnut Workstation Desk + Chair + Monitor showing CareerPilot AI */}
-        <group position={[0, 0.16, -0.4]}>
-          <RoundedBox args={[2.1, 0.05, 0.92]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
+        {/* Angled Right-Side Studio Partition Wall & Architectural Display Board for CareerPilot AI */}
+        <group position={[2.85, 0.16, -1.1]} rotation={[0, -0.48, 0]}>
+          <mesh position={[0, 1.62, 0]} receiveShadow castShadow>
+            <boxGeometry args={[3.0, 3.24, 0.22]} />
+            <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
+          </mesh>
+          <group position={[0, 1.88, 0.14]}>
+            <RoundedBox args={[2.35, 1.48, 0.06]} radius={0.015} castShadow>
+              <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.034]}>
+              <planeGeometry args={[2.22, 1.36]} />
+              <meshStandardMaterial
+                map={screenTex.careerPilotBoard}
+                emissiveMap={screenTex.careerPilotBoard}
+                emissive="#FFFFFF"
+                emissiveIntensity={0.32}
+                roughness={0.5}
+              />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Angled Walnut Workstation Desk + Resume Folio + Monitor showing CareerPilot AI */}
+        <group position={[1.9, 0.16, -0.1]} rotation={[0, -0.48, 0]}>
+          <RoundedBox args={[2.2, 0.05, 0.94]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
             <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
           </RoundedBox>
-          {[-0.92, 0.92].map((lx, li) => (
+          {[-0.96, 0.96].map((lx, li) => (
             <mesh key={li} position={[lx, 0.37, 0]} castShadow>
               <boxGeometry args={[0.06, 0.74, 0.8]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
             </mesh>
           ))}
-          {/* Desktop Widescreen Monitor */}
           <mesh position={[0, 0.88, -0.25]} castShadow>
             <boxGeometry args={[0.08, 0.24, 0.06]} />
             <meshStandardMaterial color="#252B26" metalness={0.6} roughness={0.35} />
@@ -436,16 +524,22 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
               roughness={0.48}
             />
           </mesh>
-          {/* Notebook & Desk Lamp */}
-          <mesh position={[-0.68, 0.775, 0.15]} castShadow>
-            <boxGeometry args={[0.24, 0.02, 0.3]} />
-            <meshStandardMaterial color="#E8DFCE" roughness={0.85} />
+          <mesh position={[-0.72, 0.774, 0.16]} rotation={[0, 0.12, 0]} castShadow>
+            <boxGeometry args={[0.24, 0.016, 0.32]} />
+            <meshStandardMaterial color="#EFE8D8" roughness={0.85} />
+          </mesh>
+          <mesh position={[-0.72, 0.785, 0.16]} rotation={[0, 0.12, 0]}>
+            <planeGeometry args={[0.18, 0.04]} />
+            <meshStandardMaterial color="#3A5942" roughness={0.7} />
+          </mesh>
+          <mesh position={[0.76, 0.785, 0.16]} castShadow>
+            <boxGeometry args={[0.24, 0.04, 0.18]} />
+            <meshStandardMaterial color="#2E4735" roughness={0.78} />
           </mesh>
           <mesh position={[0.74, 0.88, -0.15]} castShadow>
             <cylinderGeometry args={[0.02, 0.07, 0.25, 16]} />
             <meshStandardMaterial color="#B58E52" metalness={0.75} roughness={0.3} />
           </mesh>
-          {/* Study Chair */}
           <RoundedBox args={[0.48, 0.06, 0.46]} radius={0.02} position={[0, 0.46, 0.65]} castShadow>
             <meshStandardMaterial color="#D4C7B2" roughness={0.85} />
           </RoundedBox>
@@ -455,23 +549,46 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
         </group>
       </group>
 
-      {/* 3B. DataVex Research Desk (z = -90) */}
-      <group position={[-0.2, 0, -90]}>
-        <RoundedBox args={[8.4, 0.16, 7.6]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
+      {/* 3B. DataVex Research Desk — LEFT SIDE (z = -90) */}
+      <group position={[0, 0, -90]}>
+        <RoundedBox args={[8.8, 0.16, 7.8]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
           <meshStandardMaterial map={plazaStoneTex.map} roughness={0.72} />
         </RoundedBox>
-        <mesh position={[3.9, 1.8, 0]} receiveShadow>
-          <boxGeometry args={[0.22, 3.4, 7.2]} />
+        <mesh position={[4.2, 1.8, 0]} receiveShadow>
+          <boxGeometry args={[0.22, 3.4, 7.4]} />
           <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
         </mesh>
         <mesh position={[0, 3.6, 0]} castShadow>
-          <boxGeometry args={[8.4, 0.14, 7.4]} />
+          <boxGeometry args={[8.8, 0.14, 7.6]} />
           <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
         </mesh>
 
-        {/* Research Desk with Dual Displays showing DataVex Interface */}
-        <group position={[0, 0.16, -0.4]}>
-          <RoundedBox args={[2.3, 0.05, 0.96]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
+        {/* Angled Left-Side Studio Partition Wall & Display Board for DataVex Multi-Agent Pipeline */}
+        <group position={[-2.85, 0.16, -1.1]} rotation={[0, 0.48, 0]}>
+          <mesh position={[0, 1.62, 0]} receiveShadow castShadow>
+            <boxGeometry args={[3.0, 3.24, 0.22]} />
+            <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
+          </mesh>
+          <group position={[0, 1.88, 0.14]}>
+            <RoundedBox args={[2.35, 1.48, 0.06]} radius={0.015} castShadow>
+              <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.034]}>
+              <planeGeometry args={[2.22, 1.36]} />
+              <meshStandardMaterial
+                map={screenTex.dataVexBoard}
+                emissiveMap={screenTex.dataVexBoard}
+                emissive="#FFFFFF"
+                emissiveIntensity={0.32}
+                roughness={0.5}
+              />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Angled Left-Side Research Desk with Dual Displays showing DataVex Interface */}
+        <group position={[-1.9, 0.16, -0.1]} rotation={[0, 0.48, 0]}>
+          <RoundedBox args={[2.35, 0.05, 0.96]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
             <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
           </RoundedBox>
           {[-1.0, 1.0].map((lx, li) => (
@@ -480,7 +597,6 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
               <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
             </mesh>
           ))}
-          {/* Primary Wide Monitor */}
           <RoundedBox args={[1.05, 0.64, 0.035]} radius={0.008} position={[-0.24, 1.14, -0.22]} rotation={[0, 0.1, 0]} castShadow>
             <meshStandardMaterial color="#1A201C" roughness={0.35} />
           </RoundedBox>
@@ -494,7 +610,6 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
               roughness={0.48}
             />
           </mesh>
-          {/* Secondary Companion Screen */}
           <RoundedBox args={[0.68, 0.52, 0.032]} radius={0.008} position={[0.68, 1.08, -0.15]} rotation={[0, -0.25, 0]} castShadow>
             <meshStandardMaterial color="#1A201C" roughness={0.35} />
           </RoundedBox>
@@ -508,11 +623,13 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
               roughness={0.5}
             />
           </mesh>
-          {/* Research Binders & Coffee Mug */}
           <mesh position={[-0.92, 0.8, 0.18]} castShadow>
             <boxGeometry args={[0.24, 0.06, 0.28]} />
             <meshStandardMaterial color="#2D4635" roughness={0.78} />
           </mesh>
+          <RoundedBox args={[0.24, 0.012, 0.18]} radius={0.004} position={[0.15, 0.774, 0.22]} castShadow>
+            <meshStandardMaterial color="#252B26" roughness={0.4} />
+          </RoundedBox>
           <mesh position={[0.85, 0.81, 0.2]} castShadow>
             <cylinderGeometry args={[0.04, 0.035, 0.08, 18]} />
             <meshStandardMaterial color="#EAE1D0" roughness={0.32} />
@@ -521,30 +638,60 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
       </group>
 
       {/* 3C. Vector-Driven DMS Archive & Library Workspace (z = -109.5) */}
-      <group position={[0.1, 0, -109.5]}>
-        <RoundedBox args={[8.6, 0.16, 7.8]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
+      <group position={[0, 0, -109.5]}>
+        <RoundedBox args={[8.8, 0.16, 7.8]} radius={0.03} position={[0, 0.08, 0]} receiveShadow>
           <meshStandardMaterial map={plazaStoneTex.map} roughness={0.72} />
         </RoundedBox>
+        <mesh position={[-4.2, 1.8, 0]} receiveShadow>
+          <boxGeometry args={[0.22, 3.4, 7.4]} />
+          <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
+        </mesh>
         <mesh position={[0, 3.6, 0]} castShadow>
-          <boxGeometry args={[8.6, 0.14, 7.6]} />
+          <boxGeometry args={[8.8, 0.14, 7.6]} />
           <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
         </mesh>
 
-        {/* Organized Walnut Archive Bookshelves with Physical Binders */}
-        {[-2.9, 2.9].map((lx, li) => (
-          <group key={li} position={[lx, 0.16, -0.6]}>
+        {/* Angled Right-Side Studio Partition Wall & Architectural Display Board for KMRL DMS */}
+        <group position={[2.85, 0.16, -1.1]} rotation={[0, -0.48, 0]}>
+          <mesh position={[0, 1.62, 0]} receiveShadow castShadow>
+            <boxGeometry args={[3.0, 3.24, 0.22]} />
+            <meshStandardMaterial map={plasterTex.map} roughness={0.88} />
+          </mesh>
+          <group position={[0, 1.88, 0.14]}>
+            <RoundedBox args={[2.35, 1.48, 0.06]} radius={0.015} castShadow>
+              <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.034]}>
+              <planeGeometry args={[2.22, 1.36]} />
+              <meshStandardMaterial
+                map={screenTex.vectorDmsBoard}
+                emissiveMap={screenTex.vectorDmsBoard}
+                emissive="#FFFFFF"
+                emissiveIntensity={0.32}
+                roughness={0.5}
+              />
+            </mesh>
+          </group>
+        </group>
+
+        {/* Organized Walnut Archive Bookshelves flanking outer bays */}
+        {[
+          { x: -3.4, z: -0.4, flip: 1 },
+          { x: 3.75, z: 1.25, flip: -1 },
+        ].map((shelf, li) => (
+          <group key={li} position={[shelf.x, 0.16, shelf.z]}>
             <mesh position={[0, 1.25, -0.14]} castShadow>
-              <boxGeometry args={[0.06, 2.5, 2.6]} />
+              <boxGeometry args={[0.06, 2.5, 2.4]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
             </mesh>
             {[0.5, 1.15, 1.8].map((sy, si) => (
               <group key={si} position={[0, sy, 0]}>
                 <mesh castShadow>
-                  <boxGeometry args={[0.42, 0.035, 2.5]} />
+                  <boxGeometry args={[0.42, 0.035, 2.3]} />
                   <meshStandardMaterial map={walnutTex.map} roughness={0.58} />
                 </mesh>
-                {[-0.9, -0.5, -0.1, 0.3, 0.7, 1.0].map((bz, bi) => (
-                  <mesh key={bi} position={[li === 0 ? 0.06 : -0.06, 0.16, bz]} castShadow>
+                {[-0.85, -0.45, -0.05, 0.35, 0.75].map((bz, bi) => (
+                  <mesh key={bi} position={[shelf.flip * 0.06, 0.16, bz]} castShadow>
                     <boxGeometry args={[0.24, 0.28, 0.08]} />
                     <meshStandardMaterial
                       color={["#2E4735", "#CFC3AE", "#7D5238", "#3D5642"][(si + bi) % 4]}
@@ -557,21 +704,21 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
           </group>
         ))}
 
-        {/* Central Archive Terminal Desk displaying KMRL Document Search Interface */}
-        <group position={[0, 0.16, -0.5]}>
-          <RoundedBox args={[2.0, 0.05, 0.9]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
+        {/* Angled Central Archive Terminal Desk with OCR Scanner + KMRL Monitor */}
+        <group position={[1.9, 0.16, -0.1]} rotation={[0, -0.48, 0]}>
+          <RoundedBox args={[2.15, 0.05, 0.92]} radius={0.012} position={[0, 0.74, 0]} castShadow receiveShadow>
             <meshStandardMaterial map={walnutTex.map} roughness={0.55} />
           </RoundedBox>
-          {[-0.86, 0.86].map((lx, li) => (
+          {[-0.9, 0.9].map((lx, li) => (
             <mesh key={li} position={[lx, 0.37, 0]} castShadow>
               <boxGeometry args={[0.06, 0.74, 0.76]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.6} />
             </mesh>
           ))}
-          <RoundedBox args={[1.08, 0.66, 0.035]} radius={0.008} position={[0, 1.15, -0.22]} castShadow>
+          <RoundedBox args={[1.08, 0.66, 0.035]} radius={0.008} position={[-0.1, 1.15, -0.22]} castShadow>
             <meshStandardMaterial color="#1A201C" roughness={0.35} />
           </RoundedBox>
-          <mesh position={[0, 1.15, -0.20]}>
+          <mesh position={[-0.1, 1.15, -0.20]}>
             <planeGeometry args={[1.02, 0.60]} />
             <meshStandardMaterial
               map={screenTex.vectorDms}
@@ -581,12 +728,18 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
               roughness={0.48}
             />
           </mesh>
-          {/* Physical Stacked Archive Folders on Desk */}
-          <mesh position={[-0.72, 0.78, 0.14]} castShadow>
+          <RoundedBox args={[0.38, 0.045, 0.46]} radius={0.008} position={[0.74, 0.785, 0.04]} castShadow>
+            <meshStandardMaterial color="#272D29" roughness={0.45} metalness={0.35} />
+          </RoundedBox>
+          <mesh position={[0.74, 0.812, 0.04]} rotation={[-Math.PI / 2, 0, 0]}>
+            <planeGeometry args={[0.24, 0.32]} />
+            <meshStandardMaterial color="#EFE9DB" roughness={0.85} />
+          </mesh>
+          <mesh position={[-0.78, 0.78, 0.14]} castShadow>
             <boxGeometry args={[0.26, 0.035, 0.32]} />
             <meshStandardMaterial color="#D8CEBA" roughness={0.82} />
           </mesh>
-          <mesh position={[-0.71, 0.815, 0.15]} rotation={[0, 0.12, 0]} castShadow>
+          <mesh position={[-0.77, 0.815, 0.15]} rotation={[0, 0.12, 0]} castShadow>
             <boxGeometry args={[0.25, 0.03, 0.3]} />
             <meshStandardMaterial color="#38533F" roughness={0.8} />
           </mesh>
@@ -595,29 +748,54 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
 
       {/* ==================== 4. EXPERIENCE — THE GARDEN WALKWAY (z = -123 .. -132) ==================== */}
       <group>
-        {/* Low Stone Garden Retaining Walls & Timber Trellis Posts */}
         {[-123.5, -127.0, -130.5].map((wz, i) => (
           <group key={i} position={[0, 0, wz]}>
-            <RoundedBox args={[0.45, 0.65, 2.8]} radius={0.03} position={[-2.35, 0.32, 0]} receiveShadow castShadow>
+            <RoundedBox args={[0.45, 0.65, 2.8]} radius={0.03} position={[-2.95, 0.32, 0]} receiveShadow castShadow>
               <meshStandardMaterial map={plazaStoneTex.map} roughness={0.78} />
             </RoundedBox>
-            <RoundedBox args={[0.45, 0.65, 2.8]} radius={0.03} position={[2.35, 0.32, 0]} receiveShadow castShadow>
+            <RoundedBox args={[0.45, 0.65, 2.8]} radius={0.03} position={[2.95, 0.32, 0]} receiveShadow castShadow>
               <meshStandardMaterial map={plazaStoneTex.map} roughness={0.78} />
             </RoundedBox>
-            <mesh position={[-2.35, 1.85, 0]} castShadow>
+            <mesh position={[-2.95, 1.85, 0]} castShadow>
               <boxGeometry args={[0.18, 2.8, 0.18]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
             </mesh>
-            <mesh position={[2.35, 1.85, 0]} castShadow>
+            <mesh position={[2.95, 1.85, 0]} castShadow>
               <boxGeometry args={[0.18, 2.8, 0.18]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
             </mesh>
             <mesh position={[0, 3.28, 0]} castShadow>
-              <boxGeometry args={[5.1, 0.14, 0.16]} />
+              <boxGeometry args={[6.3, 0.14, 0.16]} />
               <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
             </mesh>
           </group>
         ))}
+
+        {/* Framed Outdoor SOSC & DevHost Exhibition Board placed cleanly IN FRONT of the left pergola pillars */}
+        <group position={[-1.45, 0, -127.2]} rotation={[0, 0.42, 0]}>
+          {/* Support posts tucked cleanly BEHIND the frame (z = -0.075) so they never overlap the board face */}
+          <mesh position={[-0.76, 0.72, -0.075]} castShadow>
+            <boxGeometry args={[0.09, 1.44, 0.08]} />
+            <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
+          </mesh>
+          <mesh position={[0.76, 0.72, -0.075]} castShadow>
+            <boxGeometry args={[0.09, 1.44, 0.08]} />
+            <meshStandardMaterial map={walnutTex.map} roughness={0.62} />
+          </mesh>
+          <RoundedBox args={[2.0, 1.26, 0.06]} radius={0.015} position={[0, 1.94, 0]} castShadow>
+            <meshStandardMaterial map={walnutTex.map} roughness={0.56} />
+          </RoundedBox>
+          <mesh position={[0, 1.94, 0.034]}>
+            <planeGeometry args={[1.88, 1.14]} />
+            <meshStandardMaterial
+              map={screenTex.experienceBoard}
+              emissiveMap={screenTex.experienceBoard}
+              emissive="#FFFFFF"
+              emissiveIntensity={0.28}
+              roughness={0.52}
+            />
+          </mesh>
+        </group>
       </group>
 
       {/* ==================== 5. ACHIEVEMENTS & VOLUNTEERING — GARDEN COURTYARD (z = -144) ==================== */}
@@ -630,9 +808,27 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
             roughness={0.74}
           />
         </RoundedBox>
-        {/* Quiet Architectural Stone Benches & Courtyard Planters (Zero Floating Trophies) */}
-        {[-2.8, 2.8].map((bx, bi) => (
-          <group key={bi} position={[bx, 0.16, -0.8]}>
+        {/* Framed Stone-and-Walnut Courtyard Plaque displaying Achievements & Community */}
+        <group position={[1.85, 0.16, -2.2]} rotation={[0, -0.42, 0]}>
+          <RoundedBox args={[2.35, 0.76, 0.35]} radius={0.02} position={[0, 0.38, 0]} castShadow>
+            <meshStandardMaterial map={plazaStoneTex.map} roughness={0.74} />
+          </RoundedBox>
+          <RoundedBox args={[2.22, 1.38, 0.07]} radius={0.015} position={[0, 1.48, 0]} castShadow>
+            <meshStandardMaterial map={walnutTex.map} roughness={0.56} />
+          </RoundedBox>
+          <mesh position={[0, 1.48, 0.038]}>
+            <planeGeometry args={[2.1, 1.26]} />
+            <meshStandardMaterial
+              map={screenTex.courtyardBoard}
+              emissiveMap={screenTex.courtyardBoard}
+              emissive="#FFFFFF"
+              emissiveIntensity={0.3}
+              roughness={0.5}
+            />
+          </mesh>
+        </group>
+        {[-2.9, 2.9].map((bx, bi) => (
+          <group key={bi} position={[bx, 0.16, -0.6]}>
             <RoundedBox args={[0.62, 0.44, 2.2]} radius={0.03} position={[0, 0.22, 0]} castShadow receiveShadow>
               <meshStandardMaterial map={plazaStoneTex.map} roughness={0.72} />
             </RoundedBox>
@@ -679,4 +875,4 @@ export const DigitalWorldZones: React.FC<DigitalWorldZonesProps> = ({
       </group>
     </group>
   );
-};
+});

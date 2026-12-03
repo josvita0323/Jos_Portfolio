@@ -69,14 +69,23 @@ const SceneContent: React.FC<PortfolioCanvasProps> = ({
   const digitalRequestedRef = useRef(false);
   const [digitalMounted, setDigitalMounted] = useState(false);
 
-  // Defer building the rest of the property until after Opening Study paints Frame 1
+  // Defer building the rest of the property until browser is idle after Frame 1
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const mountDigital = () => {
       if (!digitalRequestedRef.current) {
         digitalRequestedRef.current = true;
         setDigitalMounted(true);
       }
-    }, 450);
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(mountDigital, { timeout: 700 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(mountDigital, 450);
     return () => window.clearTimeout(timer);
   }, []);
 

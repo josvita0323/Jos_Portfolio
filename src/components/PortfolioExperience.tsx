@@ -293,7 +293,6 @@ export const PortfolioExperience: React.FC = () => {
         </>
       ) : (
         <Fallback2DView
-          reducedMotion={reducedMotion}
           onSelectProject={setSelectedProject}
           onOpenConnect={() => setConnectOpen(true)}
           onSwitchTo3D={() => {

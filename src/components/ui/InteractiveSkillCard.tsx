@@ -5,17 +5,21 @@ import { SkillCategory } from "@/data/portfolio";
 
 interface InteractiveSkillCardProps {
   category: SkillCategory;
+  index: number;
   isHighlighted: boolean;
   onHoverChange: (id: string | null) => void;
-  reducedMotion?: boolean;
 }
 
 export const InteractiveSkillCard: React.FC<InteractiveSkillCardProps> = ({
   category,
+  index,
   isHighlighted,
   onHoverChange,
 }) => {
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
+  const activeDetail = hoveredItem
+    ? category.items.find((i) => i.name === hoveredItem)?.detail
+    : category.subtitle;
 
   return (
     <div
@@ -24,17 +28,24 @@ export const InteractiveSkillCard: React.FC<InteractiveSkillCardProps> = ({
         setHoveredItem(null);
         onHoverChange(null);
       }}
-      className={`hud-panel rounded-sm p-3.5 transition-colors duration-200 ${
+      className={`editorial-plate border-t-2 p-4 transition-colors duration-200 ${
         isHighlighted
-          ? "border-[#DFBE7F]/70 bg-[#171F1A]/95"
-          : "hover:border-[#FAF6EE]/30"
+          ? "border-t-[#DFBE7F] bg-[#161E19]/95"
+          : "border-t-white/15 hover:border-t-[#DFBE7F]/60"
       }`}
     >
-      <div className="mb-2 flex items-baseline justify-between gap-2 border-b border-white/10 pb-2">
-        <h3 className="font-display text-lg font-medium text-[#FAF6EE]">
-          {category.title}
-        </h3>
-        <span className="text-[11px] text-[#B8B2A4]">{category.subtitle}</span>
+      <div className="mb-2.5 flex items-baseline justify-between gap-2">
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono text-[10px] tracking-widest text-[#DFBE7F]/85">
+            0{index + 1}
+          </span>
+          <h3 className="font-display text-xl font-medium text-[#FAF6EE]">
+            {category.title}
+          </h3>
+        </div>
+        <span className="font-mono text-[10px] text-[#A8B8AA]">
+          {category.items.length} {category.items.length === 1 ? "tech" : "stack"}
+        </span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -47,9 +58,9 @@ export const InteractiveSkillCard: React.FC<InteractiveSkillCardProps> = ({
               onMouseEnter={() => setHoveredItem(item.name)}
               onFocus={() => setHoveredItem(item.name)}
               onBlur={() => setHoveredItem(null)}
-              className={`rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`border px-2.5 py-1 text-xs font-medium transition-colors ${
                 isItemHovered
-                  ? "border-[#DFBE7F]/65 bg-[#DFBE7F]/15 text-[#FAF6EE]"
+                  ? "border-[#DFBE7F]/70 bg-[#DFBE7F]/15 text-[#FAF6EE]"
                   : "border-white/12 bg-white/[0.03] text-[#E6E0D3] hover:border-white/30"
               }`}
             >
@@ -59,11 +70,9 @@ export const InteractiveSkillCard: React.FC<InteractiveSkillCardProps> = ({
         })}
       </div>
 
-      <div className="mt-2 min-h-[16px] text-[11px] text-[#C6D4C8]">
-        {hoveredItem
-          ? category.items.find((i) => i.name === hoveredItem)?.detail
-          : "Select or hover a technology for focus details"}
-      </div>
+      <p className="mt-2.5 border-t border-white/8 pt-2 text-[11px] leading-snug text-[#C4BFB2]">
+        {activeDetail}
+      </p>
     </div>
   );
 };
